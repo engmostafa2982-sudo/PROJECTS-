@@ -121,6 +121,14 @@ def facts(page):
     return f
 
 
+def iso(d):
+    """'30-Nov-2026' -> '2026-11-30' (empty if missing or unreadable)."""
+    try:
+        return datetime.strptime(d, "%d-%b-%Y").strftime("%Y-%m-%d") if d else ""
+    except ValueError:
+        return ""
+
+
 def slug(week_folder):
     return week_folder.replace(" - ", "-").replace(" ", "-")
 
@@ -276,7 +284,9 @@ def build(out):
         if f.get("actual") is not None and f.get("plan") is not None:
             f["sv"] = round(f["actual"] - f["plan"], 2)
         if cid:
-            reports[cid] = {"url": f"{num}/", "num": num, "week": f.get("week", ""), "date": f.get("date", "")}
+            reports[cid] = {"url": f"{num}/", "num": num, "week": f.get("week", ""), "date": f.get("date", ""),
+                            "iso": iso(f.get("date")), "act": f.get("actual"), "plan": f.get("plan"),
+                            "sv": f.get("sv"), "fin": iso(f.get("finish"))}
         counts[status(f)[0]] += 1
         (d / "index.html").write_text(site_report(page, latest), encoding="utf-8")
         links = [("التقرير / Report", f"{num}/", "main")]
@@ -379,6 +389,13 @@ CARD_PATCHES = [
     ('<div class="k">الميزانية المعتمدة — SAR</div></div>\n    <div class="dk"><div class="v">${avg!==null',
      '<div class="k">قيمة العقود — SAR</div></div>\n    <div class="dk"><div class="v">${avg!==null'),
     ('cv:c?(c.cacv||c.ocv||0):0};\n  }).sort((a,b)=>b.b-a.b);', 'cv:c?(c.cacv||c.ocv||0):0};\n  }).sort((a,b)=>b.cv-a.cv);'),
+    # ongoing-projects list: when a project's weekly report is newer than its CWAR data, show the report's figures
+    ('    let tier = c ? 0 : -1;\n    if(c){\n      if(c.delayD && c.delayD>0) tier = 2;\n      if(c.sv!==undefined && c.sv<=-1) tier = Math.max(tier, c.sv<-15?2:1);\n    }',
+     '    const R = window.__olRep ? window.__olRep(p, c) : null;\n    let tier = (c||R) ? 0 : -1;\n    if(c && c.delayD && c.delayD>0) tier = 2;\n    const svT = R ? R.sv : (c ? c.sv : undefined);\n    if(svT!==undefined && svT!==null && svT<=-1) tier = Math.max(tier, svT<-15?2:1);'),
+    ('act:c&&c.actP, plan:c&&(c.revP!==undefined?c.revP:c.planP), sv:c&&c.sv, fin:c&&(c.dFc||c.dRev||c.dFinish)||"",',
+     'rep:R, act:R?R.act:(c&&c.actP), plan:R?R.plan:(c&&(c.revP!==undefined?c.revP:c.planP)), sv:R?R.sv:(c&&c.sv), fin:c&&(c.dFc||c.dRev||c.dFinish)||"",'),
+    ('${r.act!==undefined&&r.act!==null?dirBar(r.act, phC==="d"?"#274C77":"#006666"):"—"}</td>',
+     '${r.act!==undefined&&r.act!==null?dirBar(r.act, phC==="d"?"#274C77":"#006666"):"—"}${r.rep?`<span class="sb" title="من التقرير الأسبوعي بدل CWAR لأنه أحدث">📄 التقرير الأسبوعي${r.rep.week?" · أسبوع "+r.rep.week:""} · <bdi dir=\"ltr\">${r.rep.date}</bdi></span>`:""}</td>'),
     # project managers: list every PM, also those with no contracts under the current filter
     ('    rows = dirAgg(by);\n  }',
      '    if(kind==="pm" && window.__pmNames) window.__pmNames().forEach(n=>{ if(!by[n]) by[n]=[]; });\n    rows = dirAgg(by);\n  }'),
@@ -438,6 +455,13 @@ MERGE_JS = """<style>
 })();
 (function(){
   var REPORTS = __REPORTS__;
+  // newest weekly report for a project, used by the ongoing-projects list when it is newer than the CWAR figures
+  window.__olRep = function(p, c){
+    var r = REPORTS[(p.idE||"").trim()] || REPORTS[(p.idD||"").trim()];
+    if(!r || r.act===null || r.act===undefined || !r.iso) return null;
+    var cd = c ? (c.progDate || c.dataDate || "") : "";
+    return (!cd || r.iso > cd) ? r : null;
+  };
   var tabs = document.querySelector(".tabs"), rep = document.getElementById("repPage");
   if(!tabs || !rep) return;
   var btn = document.createElement("button");
