@@ -1,0 +1,15 @@
+<!-- converted-from: STEEL COVER FOR BF VALVE CHAMBER.jpg sha256: 03d06f8800632b3b6326857d08ba94365650d42c63b10b171c1bf7972dca0479 -->
+# STEEL COVER FOR BF VALVE CHAMBER.jpg
+
+![STEEL COVER FOR BF VALVE CHAMBER.jpg](../All%20Files/STEEL%20COVER%20FOR%20BF%20VALVE%20CHAMBER.jpg)
+
+| Field | Value |
+|---|---|
+| Size | 1200 x 1410 |
+
+## Text in photo (OCR)
+
+HO
+
+‎٠‏ للمقاولات
+‎ALRAWAF CONTF‏
