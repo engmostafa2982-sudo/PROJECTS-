@@ -111,9 +111,16 @@ def facts(page):
     m = re.search(r"Weekly progress report · Week (\d+)", s)
     if m:
         f["week"] = m.group(1)
-    m = re.search(r"P6 (?:finish|forecast finish)[^0-9<]*(\d{1,2}-[A-Za-z]{3}-\d{4})", text(s[s.find('class="tiles"'):][:4000]))
+    tiles = text(s[s.find('class="tiles"'):][:6000])
+    tiles = tiles[tiles.find("Contract time elapsed"):] if "Contract time elapsed" in tiles else tiles
+    m = re.search(r"(?:P6 (?:forecast )?finish|Forecast (?:finish|handover)|Finish)[^0-9]{0,15}(\d{1,2}-[A-Za-z]{3}-\d{4})", tiles)
     if m:
         f["finish"] = m.group(1)
+    body = text(s)
+    m = (re.search(r"Contract completion[^0-9]{0,40}?(\d{1,2}-[A-Za-z]{3}-\d{4})", body)
+         or re.search(r"Revised completion[^0-9]{0,40}?(\d{1,2}-[A-Za-z]{3}-\d{4})", body))
+    if m:
+        f["contract"] = m.group(1)
     m = re.search(r"<title>(.*?)</title>", s)
     f["title"] = text(m.group(1)) if m else ""
     m = re.search(r"<h1[^>]*>(.*?)</h1>", s, re.S)
@@ -203,6 +210,7 @@ h1{font-size:1.7rem;margin:0 0 2px;line-height:1.3}.sub{color:var(--ink-2);margi
 .pill{display:inline-block;font-size:.8rem;font-weight:600;border-radius:99px;padding:2px 10px}
 .pill.good{color:var(--good);background:var(--good-bg)}.pill.warn{color:var(--warn);background:var(--warn-bg)}
 .pill.crit{color:var(--crit);background:var(--crit-bg)}.pill.none{color:var(--ink-2);background:var(--grid)}
+.dates{margin:8px 0 6px;padding:8px 10px;border-radius:8px;background:var(--bg-2,rgba(0,0,0,.04));display:grid;gap:4px;font-size:.88rem}.dates div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.dates span{color:var(--ink-2);min-width:11.5em}.dates bdi{font-weight:700;color:var(--ink)}.dates b{font-size:.78rem;padding:1px 7px;border-radius:10px}.dates b.late{background:rgba(217,83,79,.15);color:#c0392b}.dates b.early{background:rgba(0,128,96,.13);color:#0a7d5a}
 .meta{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--ink-2);font-size:.85rem}.meta bdi{color:var(--ink)}
 .links{display:flex;flex-wrap:wrap;gap:8px}
 .links a{color:var(--accent);text-decoration:none;font-weight:600;font-size:.88rem;border:1px solid var(--rule);border-radius:99px;padding:4px 12px}
@@ -234,8 +242,19 @@ def card(num, name, f, links, older):
         meta.append(f'تاريخ البيانات <bdi dir="ltr">{f["date"]}</bdi>')
     if "week" in f:
         meta.append(f'الأسبوع {f["week"]}')
-    if "finish" in f:
-        meta.append(f'الانتهاء المتوقع (P6) <bdi dir="ltr">{f["finish"]}</bdi>')
+    dates = ""
+    if f.get("contract") or f.get("finish"):
+        late = ""
+        try:
+            d = (datetime.strptime(f["finish"], "%d-%b-%Y") - datetime.strptime(f["contract"], "%d-%b-%Y")).days
+            late = (f'<b class="late">متأخر {d} يوم</b>' if d > 0 else f'<b class="early">مبكر {-d} يوم</b>' if d < 0
+                    else '<b class="early">في الموعد</b>')
+        except (KeyError, ValueError):
+            pass
+        dates = ('<div class="dates">'
+                 f'<div><span>تاريخ الانتهاء التعاقدي</span><bdi dir="ltr">{f.get("contract") or "—"}</bdi></div>'
+                 f'<div><span>تاريخ الانتهاء المتوقع (P6)</span><bdi dir="ltr">{f.get("finish") or "—"}</bdi>{late}</div>'
+                 '</div>')
     hist = ""
     if older:
         hist = "<details><summary>الأسابيع السابقة / Earlier weeks</summary>" + "".join(
@@ -244,6 +263,7 @@ def card(num, name, f, links, older):
   <div class="top"><div><div class="name">{html.escape(name)}</div><div class="en">{html.escape(f.get('h1', ''))}</div></div><span class="num">{num}</span></div>
   {big}{bar}
   <div class="st"><span class="pill {cls}">{label}</span>{spi}</div>
+  {dates}
   <div class="meta">{''.join(f'<span>{m}</span>' for m in meta) or '<span>لا يوجد تقرير بعد / No report yet</span>'}</div>
   <div class="links">{''.join(f'<a class="{c}" href="{h}">{t}</a>' for t, h, c in links)}</div>
   {hist}
